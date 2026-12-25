@@ -1,4 +1,5 @@
 # Core dependencies
+streamlit
 faiss-cpu
 sentence-transformers
 transformers
@@ -13,6 +14,3 @@ pytest
 beir
 gunicorn
 matplotlib
-
-# Optional but advanced: Pyserini requires Java and Lucene/Pyserini installation
-# pyserini  # install only if you have Java and want to use Pyserini for BM25
