@@ -1,8 +1,14 @@
 """Streamlit front end for Echo. Run with: streamlit run streamlit_app.py"""
+import sys
 import time
 from pathlib import Path
 
 import streamlit as st
+
+# Works whether this file sits in the repository root or in src/
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent if HERE.name == "src" else HERE
+sys.path.insert(0, str(ROOT))
 
 from src.cli import build_from_beir, load_indexes
 from src.fusion import fuse_scores, rrf_fuse
@@ -10,7 +16,6 @@ from src.rerank import Reranker
 from src.snippets import highlight, make_snippet
 from src.utils import load_corpus
 
-ROOT = Path(__file__).resolve().parent
 INDEX_DIR = ROOT / "indexes"
 CORPUS = ROOT / "data" / "corpus.txt"
 # Same settings as src/evaluate.py, so the app matches the benchmark
