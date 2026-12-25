@@ -24,7 +24,7 @@ DEPTH = 100
 RERANK_DEPTH = 50
 # Change the sizes and colors here
 CSS = """<style>
-html { font-size: 18px; }
+html { font-size: 15px; }
 .echo-title { font-size: 3.2rem; font-weight: 800; margin: 0;
   background: linear-gradient(90deg, #6366f1, #ec4899, #f59e0b);
   -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
@@ -64,7 +64,7 @@ st.markdown('<div class="echo-title">🔎 Echo</div>'
 
 with st.sidebar:
     st.header("⚙️ Settings")
-    method = st.selectbox("🧠 Method", ["Weighted", "RRF", "RRF + Rerank"], index=2)
+    method = st.selectbox("🧠 Method", ["Weighted", "RRF", "RRF + Rerank"], index=0)
     alpha = st.slider("🎚️ Fusion α (0 = dense, 1 = BM25)", 0.0, 1.0, 0.2, 0.1,
                       disabled=method != "Weighted")
     topk = st.selectbox("📄 Results", [5, 10, 20, 50], index=1)
@@ -73,17 +73,29 @@ query = st.text_input("🔍 Search", placeholder="Search corpus...").strip()
 if not query:
     st.stop()
 
-start = time.time()
-lexical = bm25.retrieve(query, topk=DEPTH)
-neural = dense.retrieve(query, topk=DEPTH)
+timings = {}
+
+
+def timed(label, function, *args, **kwargs):
+    start = time.perf_counter()
+    output = function(*args, **kwargs)
+    timings[label] = time.perf_counter() - start
+    return output
+
+
+lexical = timed("BM25", bm25.retrieve, query, topk=DEPTH)
+neural = timed("Dense", dense.retrieve, query, topk=DEPTH)
 if method == "Weighted":
-    results = fuse_scores(lexical, neural, alpha=alpha)
+    results = timed("Fusion", fuse_scores, lexical, neural, alpha=alpha)
 else:
-    results = rrf_fuse(lexical, neural)
+    results = timed("Fusion", rrf_fuse, lexical, neural)
 if method == "RRF + Rerank":
-    results = reranker.rerank(query, results, documents, RERANK_DEPTH)
+    results = timed("Rerank", reranker.rerank, query, results, documents, RERANK_DEPTH)
 results = results[:topk]
-st.success(f"Top {len(results)} documents in {time.time() - start:.2f}s", icon="⏱️")
+
+for column, (label, seconds) in zip(st.columns(len(timings)), timings.items()):
+    column.metric(f"⏱️ {label}", f"{seconds:.3f}s", border=True)
+st.caption(f"Top {len(results)} documents")
 
 top_tab, compare_tab = st.tabs(["🏆 Hybrid Results", "📊 Compare Methods"])
 
@@ -104,7 +116,7 @@ with compare_tab:
     for column, (name, ranked) in zip(columns, [("BM25", lexical), ("Dense", neural),
                                                 (method, results)]):
         with column:
-            icon = {"BM25": "📚", "Dense": "🧠"}.get(name, "🔗")
+            icon = {"BM25": "📚", "Dense": "🧠"}.get(name, "🔀")
             st.subheader(f"{icon} {name}")
             st.dataframe([{"Document": d, "Score": round(s, 4)} for d, s in ranked[:topk]],
                          hide_index=True)
