@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Echo - Hybrid Search Engine</title>
+  <link rel="icon" href="/static/img/logo.svg" type="image/svg+xml">
+  <!-- Add Inter Font and FontAwesome -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .result-snippet { line-height: 1.6; margin: 8px 0; overflow-wrap: anywhere; }
+    mark { background: #ffe58a; color: #222; border-radius: 3px; padding: 0 2px; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <button id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode">
+      <i class="fa-solid fa-moon"></i>
+    </button>
+    <div class="header-content">
+      <div class="logo-container">
+        <a href="/" class="logo-link">
+          <img src="/static/img/logo.svg" alt="Echo Logo" class="logo-img">
+          <h1 class="logo">Echo</h1>
+        </a>
+      </div>
+      <p class="tagline">Hybrid Neural–Lexical Search Engine</p>
+    </div>
+  </header>
+
+  <div class="search-section">
+    <form method="post" class="search-form">
+      <div class="search-box">
+        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+        <input type="text" name="query" value="{{query}}" placeholder="Search corpus..." class="search-input" autofocus autocomplete="off" />
+        <button type="submit" class="search-button">Search</button>
+      </div>
+
+      <div class="search-options">
+        <div class="option-group">
+          <label for="method"><i class="fa-solid fa-layer-group"></i> Method:</label>
+          <select id="method" name="method" onchange="document.getElementById('alpha').disabled = this.value !== 'weighted'">
+            <option value="weighted" {{'selected' if method == 'weighted'}}>Weighted</option>
+            <option value="rrf" {{'selected' if method == 'rrf'}}>RRF</option>
+            <option value="rerank" {{'selected' if method == 'rerank'}}>RRF + Rerank</option>
+          </select>
+        </div>
+        <div class="option-group">
+          <label for="alpha"><i class="fa-solid fa-sliders"></i> Fusion (α):</label>
+          <div class="range-wrapper">
+            <span class="range-label">Dense</span>
+            <input type="range" id="alpha" name="alpha" min="0" max="1" step="0.1" value="{{alpha}}" {{'disabled' if method != 'weighted'}} oninput="alphaValue.value = this.value">
+            <span class="range-label">BM25</span>
+          </div>
+          <output id="alphaValue">{{alpha}}</output>
+        </div>
+        <div class="option-group">
+          <label for="topk"><i class="fa-solid fa-list-ol"></i> Results:</label>
+          <select id="topk" name="topk">
+            <option value="5" {{'selected' if topk == 5}}>5</option>
+            <option value="10" {{'selected' if topk == 10}}>10</option>
+            <option value="20" {{'selected' if topk == 20}}>20</option>
+            <option value="50" {{'selected' if topk == 50}}>50</option>
+          </select>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  {% if query %}
+  <div class="container">
+
+    {% if fused_results %}
+    <div class="stats-bar">
+      <div class="stats-item">
+        <i class="fa-regular fa-clock"></i> <strong>BM25:</strong> {{"{:.3f}s".format(timings.bm25)}}
+      </div>
+      <div class="stats-item">
+        <i class="fa-regular fa-clock"></i> <strong>Dense:</strong> {{"{:.3f}s".format(timings.dense)}}
+      </div>
+      <div class="stats-item">
+        <i class="fa-regular fa-clock"></i> <strong>Fusion:</strong> {{"{:.3f}s".format(timings.fusion)}}
+      </div>
+      {% if timings.rerank is not none %}
+      <div class="stats-item">
+        <i class="fa-regular fa-clock"></i> <strong>Rerank:</strong> {{"{:.3f}s".format(timings.rerank)}}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="tabs">
+      <button class="tab-button active" onclick="showTab('hybrid')"><i class="fa-solid fa-trophy"></i> Hybrid Results</button>
+      <button class="tab-button" onclick="showTab('comparison')"><i class="fa-solid fa-chart-simple"></i> Compare Methods</button>
+    </div>
+
+    <div id="hybrid" class="tab-content active">
+      <div class="results-main">
+        <div class="results-header">
+          <h2>Top Results</h2>
+          <span class="result-count">Top {{fused_results|length}} documents</span>
+        </div>
+
+        {% for doc_id, score in fused_results %}
+          <div class="result-card">
+            <div class="result-header">
+              <span class="result-rank">#{{loop.index}}</span>
+              <a href="/document/{{doc_id}}?q={{query|urlencode}}" target="_blank" class="result-title">Document {{doc_id}}</a>
+              <span class="result-score">Score: {{"{:.4f}".format(score)}}</span>
+            </div>
+            <div class="result-snippet">{{ snippets[doc_id] }}</div>
+            <div class="result-footer">
+              <span class="result-id"><i class="fa-regular fa-file-lines"></i> {{doc_id}}</span>
+              <a href="/document/{{doc_id}}?q={{query|urlencode}}" target="_blank" class="view-full">View Document <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div id="comparison" class="tab-content">
+      <div class="results-grid">
+        <div class="col bm25-col">
+          <h3><i class="fa-solid fa-book"></i> BM25</h3>
+          <p class="method-desc">Lexical Match</p>
+          <ol class="result-list">
+            {% for doc_id, score in bm25_results[:topk] %}
+              <li class="result-item">
+                <a href="/document/{{doc_id}}?q={{query|urlencode}}" target="_blank" class="doc-id">{{doc_id}}</a>
+                <span class="score">{{"{:.4f}".format(score)}}</span>
+              </li>
+            {% endfor %}
+          </ol>
+        </div>
+
+        <div class="col dense-col">
+          <h3><i class="fa-solid fa-brain"></i> Dense</h3>
+          <p class="method-desc">Semantic Match</p>
+          <ol class="result-list">
+            {% for doc_id, score in dense_results[:topk] %}
+              <li class="result-item">
+                <a href="/document/{{doc_id}}?q={{query|urlencode}}" target="_blank" class="doc-id">{{doc_id}}</a>
+                <span class="score">{{"{:.4f}".format(score)}}</span>
+              </li>
+            {% endfor %}
+          </ol>
+        </div>
+
+        <div class="col hybrid-col">
+          <h3><i class="fa-solid fa-layer-group"></i> Hybrid</h3>
+          <p class="method-desc">Fused Score</p>
+          <ol class="result-list">
+            {% for doc_id, score in fused_results[:topk] %}
+              <li class="result-item">
+                <a href="/document/{{doc_id}}?q={{query|urlencode}}" target="_blank" class="doc-id">{{doc_id}}</a>
+                <span class="score">{{"{:.4f}".format(score)}}</span>
+              </li>
+            {% endfor %}
+          </ol>
+        </div>
+      </div>
+    </div>
+
+    {% else %}
+      <div class="no-results-box">
+        <i class="fa-solid fa-magnifying-glass-minus no-results-icon"></i>
+        <h3>No results found</h3>
+        <p>Try a different query or adjust the search parameters.</p>
+      </div>
+    {% endif %}
+
+  </div>
+  {% else %}
+  <div class="welcome-section">
+    <div class="welcome-content">
+      <h2>Modern Information Retrieval</h2>
+      <p>Experience the power of hybrid search combining lexical precision with semantic understanding.</p>
+      <div class="features">
+        <div class="feature">
+          <div class="feature-icon"><i class="fa-solid fa-book"></i></div>
+          <h3>BM25 Lexical</h3>
+          <p>Precise keyword matching using probabilistic term frequency.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-icon"><i class="fa-solid fa-brain"></i></div>
+          <h3>Dense Retrieval</h3>
+          <p>Neural embeddings capture deep semantic meaning.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-icon"><i class="fa-solid fa-layer-group"></i></div>
+          <h3>Hybrid Fusion</h3>
+          <p>Weighted or rank-based fusion, with optional cross-encoder reranking.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <footer class="footer">
+    <div class="footer-content">
+      <p><strong>Echo Search</strong></p>
+      <div class="team-info">
+        <p><strong>CS 547 Information Retrieval</strong></p>
+        <p class="team-members">
+           Sai Harshini Pasupuleti • Kumar Srinivas Bobba
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Theme Toggle Logic
+    const toggleButton = document.getElementById('theme-toggle');
+    const htmlElement = document.documentElement;
+    const icon = toggleButton.querySelector('i');
+
+    // Check local storage
+    if (localStorage.getItem('theme') === 'dark') {
+        htmlElement.setAttribute('data-theme', 'dark');
+        icon.classList.replace('fa-moon', 'fa-sun');
+    }
+
+    toggleButton.addEventListener('click', () => {
+        if (htmlElement.getAttribute('data-theme') === 'dark') {
+            htmlElement.removeAttribute('data-theme');
+            localStorage.setItem('theme', 'light');
+            icon.classList.replace('fa-sun', 'fa-moon');
+        } else {
+            htmlElement.setAttribute('data-theme', 'dark');
+            localStorage.setItem('theme', 'dark');
+            icon.classList.replace('fa-moon', 'fa-sun');
+        }
+    });
+
+    function showTab(tabName) {
+      var tabs = document.getElementsByClassName('tab-content');
+      for (var i = 0; i < tabs.length; i++) {
+        tabs[i].classList.remove('active');
+      }
+      var buttons = document.getElementsByClassName('tab-button');
+      for (var i = 0; i < buttons.length; i++) {
+        buttons[i].classList.remove('active');
+      }
+      document.getElementById(tabName).classList.add('active');
+      event.currentTarget.classList.add('active');
+    }
+  </script>
+</body>
+</html>

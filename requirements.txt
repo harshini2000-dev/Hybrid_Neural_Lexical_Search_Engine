@@ -1,0 +1,18 @@
+# Core dependencies
+faiss-cpu
+sentence-transformers
+transformers
+torch
+rank-bm25
+scikit-learn
+Flask
+numpy
+pandas
+tqdm
+pytest
+beir
+gunicorn
+matplotlib
+
+# Optional but advanced: Pyserini requires Java and Lucene/Pyserini installation
+# pyserini  # install only if you have Java and want to use Pyserini for BM25

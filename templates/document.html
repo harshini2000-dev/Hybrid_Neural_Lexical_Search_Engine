@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Document {{ doc_id }} - Echo</title>
+
+    <link rel="icon" href="/static/img/logo.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+
+    <style>
+        .document-container {
+            max-width: 1000px;
+            margin: 50px auto;
+            padding: 30px;
+        }
+
+        .document-content {
+            background: var(--card-bg, white);
+            padding: 35px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color, #ddd);
+            line-height: 1.8;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
+        .document-meta {
+            margin-bottom: 25px;
+        }
+
+        .document-text {
+            font-size: 15px;
+            line-height: 1.9;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-bottom: 25px;
+            text-decoration: none;
+        }
+        mark {
+            background: #ffe58a;
+            color: #222;
+            border-radius: 3px;
+            padding: 0 2px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header class="header">
+        <div class="header-content">
+            <div class="logo-container">
+                <a href="/" class="logo-link">
+                    <img src="/static/img/logo.svg"
+                         alt="Echo Logo"
+                         class="logo-img">
+                    <h1 class="logo">Echo</h1>
+                </a>
+            </div>
+            <p class="tagline">Hybrid Neural–Lexical Search Engine</p>
+        </div>
+    </header>
+
+    <main class="document-container">
+
+        <a href="/" class="back-link">
+            <i class="fa-solid fa-arrow-left"></i>
+            Back to Search
+        </a>
+
+        <div class="document-meta">
+            <h2>Document Details</h2>
+            <p><strong>Document ID:</strong> {{ doc_id }}</p>
+
+            {% if query %}
+                <p><strong>Search Query:</strong> {{ query }}</p>
+            {% endif %}
+        </div>
+
+        <div class="document-content">
+            <div class="document-text">{{ highlighted_text }}</div>
+        </div>
+
+    </main>
+
+</body>
+</html>
